@@ -20,12 +20,18 @@ export function TopBar({ sites, selectedCode, onSelect }: TopBarProps) {
         유현건설
       </div>
 
-      <div className="flex flex-1 gap-2 overflow-x-auto">
+      <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto">
         {sites.map((site) => (
           <button
             key={site.code}
             type="button"
             onClick={() => onSelect(site.code)}
+            // 좁은 화면에서 선택된 칩이 가려지지 않게 가로 스크롤 위치를 맞춘다.
+            ref={(el) => {
+              if (site.code === selectedCode) {
+                el?.scrollIntoView({ inline: "center", block: "nearest" });
+              }
+            }}
             className={`shrink-0 whitespace-nowrap rounded-chip border px-3 py-1.5 text-sm transition ${
               site.code === selectedCode
                 ? "border-accent bg-accent text-white"
