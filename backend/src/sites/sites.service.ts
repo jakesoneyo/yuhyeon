@@ -11,7 +11,7 @@ const WINDOW_HOURS: Record<DashboardWindow, number> = {
   '7d': 24 * 7,
 };
 
-/** "수신률" 계산에 쓰는 기대 수신 주기. 실측 주기를 저장하지 않으므로 상수로 가정한다(현장 에이전트 통상 전송 간격). */
+/** "수신률" 계산에 쓰는 기대 수신 주기. 실측 주기를 저장하지 않으므로 상수로 가정한다(시뮬레이터 계측 간격 = 시간당 1건과 일치시킴). */
 const EXPECTED_INTERVAL_MINUTES = 5;
 
 /** 대시보드에 노출할 최근 구간 표본 상한(응답 크기·쿼리 비용 방지용 캡). */
@@ -63,6 +63,15 @@ function formatKstLabel(date: Date | null): string {
 
 function formatKstTime(date: Date): string {
   return KST_TIME_FORMATTER.format(date);
+}
+
+/** 오늘(KST)이 아닌 경보는 "MM-DD HH:mm:ss"로 날짜를 붙여 어제/오늘을 구분한다. */
+function formatKstAlertTime(date: Date): string {
+  const label = KST_LABEL_FORMATTER.format(date);
+  return label.slice(0, 10) ===
+    KST_LABEL_FORMATTER.format(new Date()).slice(0, 10)
+    ? label.slice(11)
+    : label.slice(5);
 }
 
 @Injectable()
@@ -171,7 +180,7 @@ export class SitesService {
         const threshold = thresholdFor(sensorId);
         return {
           id: row.id.toString(),
-          time: formatKstTime(row.occurredAt),
+          time: formatKstAlertTime(row.occurredAt),
           occurredAt: row.occurredAt,
           message: `${sensorId} ${threshold?.label ?? '계측'} 관리기준 초과 (${value}${threshold?.unit ?? ''})`,
           level,
