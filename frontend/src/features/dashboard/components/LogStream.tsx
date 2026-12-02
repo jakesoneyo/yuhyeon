@@ -2,6 +2,18 @@
 // 모노스페이스 타임스탬프+원시 라인, 고정 높이 스크롤(DESIGN.md LogStream).
 import { useSiteLogs } from "@/api/hooks/useSiteLogs";
 
+/** 오늘이 아닌 로그는 날짜(MM-DD)를 앞에 붙여, 며칠에 걸친 로그의 시간순을 읽을 수 있게 한다. */
+function formatLogTime(iso: string): string {
+  const date = new Date(iso);
+  const time = date.toLocaleTimeString("ko-KR", { hour12: false });
+  if (date.toDateString() === new Date().toDateString()) return time;
+  const day = date.toLocaleDateString("ko-KR", {
+    month: "2-digit",
+    day: "2-digit",
+  });
+  return `${day} ${time}`;
+}
+
 export function LogStream({ code }: { code: string | null }) {
   const { data, isLoading, hasNextPage, fetchNextPage, isFetchingNextPage } =
     useSiteLogs(code);
@@ -22,9 +34,7 @@ export function LogStream({ code }: { code: string | null }) {
           className="flex gap-3 border-b border-border px-4 py-1.5 last:border-0"
         >
           <span className="shrink-0 text-muted">
-            {new Date(item.occurredAt).toLocaleTimeString("ko-KR", {
-              hour12: false,
-            })}
+            {formatLogTime(item.occurredAt)}
           </span>
           <span className="truncate text-text">{item.rawLine}</span>
         </div>
