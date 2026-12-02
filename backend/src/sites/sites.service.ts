@@ -79,8 +79,10 @@ export class SitesService {
 
     const [sites, stats, recentSample] = await Promise.all([
       this.prisma.site.findMany({ orderBy: { name: 'asc' } }),
+      // 사이드바 건수는 대시보드 "총 수신"(24h)과 같은 기준이어야 숫자가 어긋나지 않는다.
       this.prisma.rawLog.groupBy({
         by: ['siteId'],
+        where: { occurredAt: { gte: since } },
         _count: { _all: true },
         _max: { receivedAt: true },
       }),
@@ -161,7 +163,7 @@ export class SitesService {
           point !== null,
       );
 
-    const alerts = rows
+    const allAlerts = rows
       .map((row) => {
         const { value, sensorId } = extractParsed(row.parsedPayload);
         const level = evaluateAlertLevel(sensorId, value);
@@ -176,7 +178,9 @@ export class SitesService {
         };
       })
       .filter((a): a is NonNullable<typeof a> => a !== null)
-      .sort((a, b) => b.occurredAt.getTime() - a.occurredAt.getTime())
+      .sort((a, b) => b.occurredAt.getTime() - a.occurredAt.getTime());
+    // KPI·사이드바 경보 건수와 일치하도록 집계는 전체 기준, 목록만 상한으로 자른다.
+    const alerts = allAlerts
       .slice(0, RECENT_ALERTS_LIMIT)
       .map(({ id, time, message, level }) => ({ id, time, message, level }));
 
@@ -189,7 +193,7 @@ export class SitesService {
       }));
 
     const totalCount = rows.length;
-    const dangerCount = alerts.filter((a) => a.level === 'danger').length;
+    const dangerCount = allAlerts.filter((a) => a.level === 'danger').length;
 
     // "수신률": 실측 전송 주기를 저장하지 않으므로 기대 주기(EXPECTED_INTERVAL_MINUTES) 대비
     // 실제 수신 건수 비율로 근사한다(상한 100%). 표본 캡(WINDOW_SAMPLE_LIMIT)에 걸리면
@@ -220,8 +224,9 @@ export class SitesService {
         {
           id: 'alerts',
           label: '경고',
-          value: String(alerts.length),
-          tone: alerts.length > 0 ? ('danger' as const) : ('success' as const),
+          value: String(allAlerts.length),
+          tone:
+            allAlerts.length > 0 ? ('danger' as const) : ('success' as const),
         },
         {
           id: 'rate',
