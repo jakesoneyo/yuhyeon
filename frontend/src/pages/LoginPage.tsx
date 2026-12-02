@@ -68,7 +68,7 @@ export function LoginPage() {
               value={username}
               onChange={(event) => setUsername(event.target.value)}
               autoComplete="username"
-              placeholder="user@example.com"
+              placeholder="아이디"
             />
           </label>
           <label className="flex flex-col gap-1 text-sm text-text">
