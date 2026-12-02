@@ -7,9 +7,10 @@
  * 실행 전 백엔드 서버가 떠 있어야 한다(`npm run start:dev` 등). DB 직결이 아니라 HTTP를
  * 통해서만 데이터를 만든다.
  *
- * 재실행 시 멱등: sourceFile·offset·rawLine을 사이트별 고정 시드(mulberry32)로 결정적으로
- * 생성하므로, idempotencyKey(=sha256(sourceFile:offset:rawLine))가 실행마다 동일하다.
- * 따라서 두 번째 실행부터는 전부 `duplicate` 응답만 받고 raw_logs가 늘지 않는다.
+ * 시각은 실행 시점(now) 기준 상대값이라 대시보드(최근 24h 집계)가 항상 채워진다. 단, 같은
+ * 키가 영원히 고정이면 과거 실행분이 dedup에 막혀 재시드가 무의미해지므로 sourceFile에 실행
+ * 일자(UTC)를 넣는다 — 같은 날 재실행은 전부 `duplicate`(멱등), 날짜가 바뀌면 새 데이터가 적재된다.
+ * (오래된 시뮬 데이터는 7d 창 밖으로 자연히 밀려난다.)
  *
  * 실행: npm run seed:simulate (server가 떠 있는 상태에서)
  */
@@ -22,7 +23,8 @@ import { signPayload } from '../src/common/hmac.util';
 const prisma = new PrismaClient();
 
 const PORT = process.env.PORT ?? '3000';
-const INGEST_URL = `http://localhost:${PORT}/api/ingest`;
+// 운영 DB 재시드 시 INGEST_BASE_URL=https://... 로 배포 서버를 가리킨다.
+const INGEST_URL = `${process.env.INGEST_BASE_URL ?? `http://localhost:${PORT}`}/api/ingest`;
 const API_KEY = process.env.AGENT_API_KEY;
 const HMAC_SECRET = process.env.AGENT_HMAC_SECRET;
 // 화이트리스트가 설정돼 있으면 반드시 그 값을 써야 AgentAuthGuard를 통과한다.
@@ -97,7 +99,7 @@ function valueForLevel(
  */
 function buildSiteReadings(siteCode: string): IngestBody[] {
   const rng = mulberry32(seedFromString(siteCode));
-  const sourceFile = `C:/logs/${siteCode}.txt`;
+  const sourceFile = `C:/logs/${siteCode}-${new Date().toISOString().slice(0, 10)}.txt`;
   const readings: IngestBody[] = [];
   let offset = 0;
 
