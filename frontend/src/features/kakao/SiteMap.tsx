@@ -14,11 +14,15 @@ interface SiteMapProps {
 const KAKAO_APP_KEY = import.meta.env.VITE_KAKAO_MAP_APP_KEY;
 const DEFAULT_CENTER = { lat: 36.5, lng: 127.8 }; // 대한민국 중심 근사치(현장 없을 때 초기 뷰)
 
-function Placeholder() {
+function Placeholder({ failed }: { failed: boolean }) {
   return (
     <div className="flex h-full min-h-[240px] flex-col items-center justify-center gap-2 rounded-chip bg-surface-2 text-sm text-muted">
       <MapPin size={20} />
-      <span>카카오맵 API 키 설정 필요</span>
+      <span>
+        {failed
+          ? "지도를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요."
+          : "카카오맵 API 키 설정 필요"}
+      </span>
     </div>
   );
 }
@@ -81,7 +85,7 @@ export function SiteMap({ sites, selectedCode, onSelect }: SiteMapProps) {
   }, [ready, selectedCode, sites]);
 
   if (!KAKAO_APP_KEY || failed) {
-    return <Placeholder />;
+    return <Placeholder failed={!!KAKAO_APP_KEY} />;
   }
 
   return (
