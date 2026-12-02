@@ -12,7 +12,7 @@ const WINDOW_HOURS: Record<DashboardWindow, number> = {
 };
 
 /** "수신률" 계산에 쓰는 기대 수신 주기. 실측 주기를 저장하지 않으므로 상수로 가정한다(시뮬레이터 계측 간격 = 시간당 1건과 일치시킴). */
-const EXPECTED_INTERVAL_MINUTES = 5;
+const EXPECTED_INTERVAL_MINUTES = 60;
 
 /** 대시보드에 노출할 최근 구간 표본 상한(응답 크기·쿼리 비용 방지용 캡). */
 const WINDOW_SAMPLE_LIMIT = 500;
