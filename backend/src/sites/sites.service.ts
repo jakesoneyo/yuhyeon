@@ -248,25 +248,36 @@ export class SitesService {
   }
 
   /**
-   * 현장별 원시 로그 커서 페이지네이션(F9). id(bigint, autoincrement)를 커서로 사용해
-   * 최신순으로 내려간다 — 정렬 컬럼이 단조 증가하므로 offset 방식보다 안정적이다.
+   * 현장별 원시 로그 커서 페이지네이션(F9). 발생 시각(occurredAt) 최신순이며, 같은 시각의 행은
+   * id로 tie-break 한다. 커서는 마지막 행의 `<occurredAt ms>_<id>` — 단조 증가하지 않는 occurredAt만으로는
+   * 페이지 경계에서 행이 누락/중복되므로 (occurredAt, id) 복합 키셋으로 잡는다.
    */
   async getLogs(code: string, cursor?: string, limit = 50) {
-    let cursorId: bigint | undefined;
+    let after: { at: Date; id: bigint } | undefined;
     if (cursor) {
       try {
-        cursorId = BigInt(cursor);
+        const [ms, id] = cursor.split('_');
+        const at = new Date(Number(ms));
+        if (Number.isNaN(at.getTime())) throw new Error('bad cursor');
+        after = { at, id: BigInt(id) };
       } catch {
-        cursorId = undefined;
+        after = undefined;
       }
     }
 
     const rows = await this.prisma.rawLog.findMany({
       where: {
         siteId: code,
-        ...(cursorId !== undefined ? { id: { lt: cursorId } } : {}),
+        ...(after
+          ? {
+              OR: [
+                { occurredAt: { lt: after.at } },
+                { occurredAt: after.at, id: { lt: after.id } },
+              ],
+            }
+          : {}),
       },
-      orderBy: { id: 'desc' },
+      orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
       take: limit + 1,
       select: {
         id: true,
@@ -277,7 +288,9 @@ export class SitesService {
     });
 
     const hasMore = rows.length > limit;
-    const items = (hasMore ? rows.slice(0, limit) : rows).map((row) => ({
+    const page = hasMore ? rows.slice(0, limit) : rows;
+    const last = page.at(-1);
+    const items = page.map((row) => ({
       id: row.id.toString(),
       occurredAt: row.occurredAt.toISOString(),
       rawLine: row.rawLine,
@@ -286,7 +299,8 @@ export class SitesService {
 
     return {
       items,
-      nextCursor: hasMore ? items.at(-1)?.id : null,
+      nextCursor:
+        hasMore && last ? `${last.occurredAt.getTime()}_${last.id}` : null,
     };
   }
 }
